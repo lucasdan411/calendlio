@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Book a Meeting</title>
+  <meta name="description" content="Schedule a meeting — pick a time that works for you.">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    
+    :root {
+      --bg: #fafafa;
+      --surface: #ffffff;
+      --border: #e6e6e6;
+      --text: #1a1a1a;
+      --muted: #6b7280;
+      --accent: #006bff;
+      --accent-hover: #0050cc;
+      --success: #10b981;
+      --danger: #ef4444;
+    }
+    
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+    
+    /* ─── LAYOUT ─── */
+    .app {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 3rem 1.5rem;
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 2rem;
+    }
+    
+    /* ─── LEFT: MEETING INFO ─── */
+    .info-panel {
+      position: sticky;
+      top: 2rem;
+      align-self: start;
+    }
+    
+    .avatar {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #006bff, #7eb8ff);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-size: 1.5rem;
+      font-weight: 600;
+      margin-bottom: 1rem;
+    }
+    
+    .host-name { font-size: 1.5rem; font-weight: 600; margin-bottom: 0.25rem; }
+    .host-title { color: var(--muted); font-size: 0.9rem; margin-bottom: 2rem; }
+    
+    .meeting-type {
+      font-size: 1.25rem;
+      font-weight: 600;
+      margin-bottom: 0.75rem;
+    }
+    
+    .meeting-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      color: var(--muted);
+      font-size: 0.875rem;
+    }
+    
+    .meta-row {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    
+    .meta-icon {
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+      opacity: 0.7;
+    }
+    
+    .meeting-desc {
+      margin-top: 1.5rem;
+      padding-top: 1.5rem;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.875rem;
+    }
+    
+    /* ─── RIGHT: BOOKING FLOW ─── */
+    .booking-panel {
+      background: var(--surface);
+      border-radius: 12px;
+      padding: 2rem;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+      border: 1px solid var(--border);
+    }
+    
+    .step-header {
+      margin-bottom: 1.5rem;
+    }
+    
+    .step-title { font-size: 1.5rem; font-weight: 600; margin-bottom: 0.25rem; }
+    .step-subtitle { color: var(--muted); font-size: 0.875rem; }
+    
+    /* ─── MONTH NAV ─── */
+    .month-nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 1.5rem;
+    }
+    
+    .month-name { font-weight: 600; font-size: 1.1rem; }
+    
+    .month-btn {
+      background: none;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      width: 36px;
+      height: 36px;
+      cursor: pointer;
+      font-size: 1rem;
+      color: var(--text);
+      transition: all 0.15s;
+    }
+    
+    .month-btn:hover { background: #f3f4f6; border-color: #d1d5db; }
+    
+    /* ─── CALENDAR GRID ─── */
+    .calendar {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 4px;
+      margin-bottom: 2rem;
+    }
+    
+    .weekday-header {
+      text-align: center;
+      font-size: 0.7rem;
+      font-weight: 600;
+      color: var(--muted);
+      padding: 0.5rem 0;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    
+    .day-cell {
+      aspect-ratio: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      transition: all 0.15s;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text);
+      font-family: inherit;
+    }
+    
+    .day-cell:hover:not(.disabled):not(.empty) {
+      background: #f3f4f6;
+    }
+    
+    .day-cell.disabled, .day-cell.empty {
+      color: #d1d5db;
+      cursor: not-allowed;
+    }
+    
+    .day-cell.today { font-weight: 700; color: var(--accent); }
+    
+    .day-cell.selected {
+      background: var(--accent);
+      color: white !important;
+    }
+    
+    .day-cell.selected:hover { background: var(--accent-hover); }
+    
+    .day-cell.empty { visibility: hidden; }
+    
+    /* ─── TIME SLOTS ─── */
+    .time-section {
+      display: none;
+    }
+    
+    .time-section.active { display: block; }
+    
+    .time-zone {
+      color: var(--muted);
+      font-size: 0.8rem;
+      margin-bottom: 1rem;
+    }
+    
+    .time-period {
+      margin-bottom: 1.5rem;
+    }
+    
+    .period-label {
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-bottom: 0.5rem;
+      font-weight: 500;
+    }
+    
+    .time-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+      gap: 0.5rem;
+    }
+    
+    .time-slot {
+      padding: 0.75rem 0.5rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface);
+      cursor: pointer;
+      font-size: 0.9rem;
+      font-family: inherit;
+      transition: all 0.15s;
+      color: var(--text);
+    }
+    
+    .time-slot:hover {
+      background: var(--accent);
+      color: white;
+      border-color: var(--accent);
+      transform: translateY(-1px);
+    }
+    
+    .time-slot.selected {
+      background: var(--accent);
+      color: white;
+      border-color: var(--accent);
+    }
+    
+    .no-slots {
+      text-align: center;
+      padding: 2rem;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+    
+    /* ─── CONFIRM FORM ─── */
+    .confirm-section {
+      display: none;
+    }
+    
+    .confirm-section.active { display: block; }
+    
+    .form-group {
+      margin-bottom: 1rem;
+    }
+    
+    .form-label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 500;
+      margin-bottom: 0.4rem;
+      color: var(--text);
+    }
+    
+    .form-input, .form-textarea {
+      width: 100%;
+      padding: 0.7rem 0.9rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-family: inherit;
+      background: var(--surface);
+      transition: border-color 0.15s;
+    }
+    
+    .form-input:focus, .form-textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(0, 107, 255, 0.1);
+    }
+    
+    .form-textarea {
+      resize: vertical;
+      min-height: 80px;
+    }
+    
+    .summary-card {
+      background: #f9fafb;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem;
+      margin-bottom: 1.5rem;
+    }
+    
+    .summary-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 0.4rem 0;
+      font-size: 0.9rem;
+    }
+    
+    .summary-label { color: var(--muted); }
+    .summary-value { font-weight: 500; }
+    
+    /* ─── BUTTONS ─── */
+    .btn-primary {
+      width: 100%;
+      background: var(--accent);
+      color: white;
+      border: none;
+      padding: 0.9rem 1.5rem;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+      font-family: inherit;
+    }
+    
+    .btn-primary:hover { background: var(--accent-hover); }
+    
+    .btn-back {
+      background: none;
+      border: none;
+      color: var(--accent);
+      cursor: pointer;
+      font-size: 0.9rem;
+      padding: 0.5rem 0;
+      margin-bottom: 1rem;
+      font-family: inherit;
+    }
+    
+    .btn-back:hover { text-decoration: underline; }
+    
+    /* ─── CONFIRMATION ─── */
+    .confirmation {
+      display: none;
+      text-align: center;
+      padding: 2rem 1rem;
+    }
+    
+    .confirmation.active { display: block; }
+    
+    .success-icon {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      background: var(--success);
+      color: white;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2rem;
+      margin: 0 auto 1.5rem;
+    }
+    
+    .conf-title { font-size: 1.5rem; font-weight: 600; margin-bottom: 0.5rem; }
+    .conf-subtitle { color: var(--muted); margin-bottom: 2rem; }
+    
+    .conf-details {
+      background: #f9fafb;
+      border-radius: 8px;
+      padding: 1.5rem;
+      margin: 2rem 0;
+      text-align: left;
+    }
+    
+    /* ─── RESPONSIVE ─── */
+    @media (max-width: 768px) {
+      .app {
+        grid-template-columns: 1fr;
+        padding: 1rem;
+        gap: 1rem;
+      }
+      .info-panel { position: static; }
+      .booking-panel { padding: 1.25rem; }
+      .day-cell { font-size: 0.85rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- LEFT PANEL: Meeting Info -->
+    <aside class="info-panel">
+      <div class="avatar">L</div>
+      <div class="host-name">Lucas</div>
+      <div class="host-title">Founder · A1 Strategic</div>
+      
+      <div class="meeting-type" id="meeting-type">30 Minute Meeting</div>
+      <div class="meeting-meta">
+        <div class="meta-row">
+          <span>⏱️</span>
+          <span>30 min</span>
+        </div>
+        <div class="meta-row">
+          <span>🌐</span>
+          <span>Web conferencing details provided upon confirmation</span>
+        </div>
+      </div>
+      
+      <div class="meeting-desc">
+        A focused 30-minute conversation about what you need and how we can help. No pressure, no pitch — just clarity.
+      </div>
+    </aside>
+    
+    <!-- RIGHT PANEL: Booking Flow -->
+    <main class="booking-panel">
+      <!-- STEP 1: Pick a Date -->
+      <section class="step" id="step-date">
+        <div class="step-header">
+          <div class="step-title">Select a Date</div>
+          <div class="step-subtitle">Choose a day that works for you</div>
+        </div>
+        
+        <div class="month-nav">
+          <button class="month-btn" id="prev-month">‹</button>
+          <div class="month-name" id="month-name"></div>
+          <button class="month-btn" id="next-month">›</button>
+        </div>
+        
+        <div class="calendar" id="calendar"></div>
+      </section>
+      
+      <!-- STEP 2: Pick a Time -->
+      <section class="time-section" id="step-time">
+        <button class="btn-back" onclick="goToStep('date')">← Back to calendar</button>
+        <div class="step-header">
+          <div class="step-title" id="selected-date-display"></div>
+          <div class="step-subtitle">All times in <span id="user-tz"></span></div>
+        </div>
+        
+        <div class="time-zone">⏰ 30-minute meeting</div>
+        
+        <div id="time-slots-container"></div>
+      </section>
+      
+      <!-- STEP 3: Confirm -->
+      <section class="confirm-section" id="step-confirm">
+        <button class="btn-back" onclick="goToStep('time')">← Back to time</button>
+        <div class="step-header">
+          <div class="step-title">Enter your details</div>
+        </div>
+        
+        <div class="summary-card">
+          <div class="summary-row">
+            <span class="summary-label">Date</span>
+            <span class="summary-value" id="confirm-date"></span>
+          </div>
+          <div class="summary-row">
+            <span class="summary-label">Time</span>
+            <span class="summary-value" id="confirm-time"></span>
+          </div>
+          <div class="summary-row">
+            <span class="summary-label">Duration</span>
+            <span class="summary-value">30 minutes</span>
+          </div>
+        </div>
+        
+        <form id="booking-form" onsubmit="submitBooking(event)">
+          <div class="form-group">
+            <label class="form-label" for="name">Name *</label>
+            <input class="form-input" type="text" id="name" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="email">Email *</label>
+            <input class="form-input" type="email" id="email" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="notes">Anything you'd like to share? (optional)</label>
+            <textarea class="form-textarea" id="notes"></textarea>
+          </div>
+          <button type="submit" class="btn-primary">Schedule Meeting</button>
+        </form>
+      </section>
+      
+      <!-- STEP 4: Confirmation -->
+      <section class="confirmation" id="step-confirmation">
+        <div class="success-icon">✓</div>
+        <div class="conf-title">You're all set!</div>
+        <div class="conf-subtitle">A confirmation has been sent to your email</div>
+        
+        <div class="conf-details">
+          <div class="summary-row">
+            <span class="summary-label">Name</span>
+            <span class="summary-value" id="final-name"></span>
+          </div>
+          <div class="summary-row">
+            <span class="summary-label">Email</span>
+            <span class="summary-value" id="final-email"></span>
+          </div>
+          <div class="summary-row">
+            <span class="summary-label">When</span>
+            <span class="summary-value" id="final-when"></span>
+          </div>
+        </div>
+        
+        <button class="btn-primary" onclick="location.reload()">Book Another</button>
+      </section>
+    </main>
+  </div>
+  
+  <script>
+    // ─── State ───
+    let currentMonth = new Date().getMonth();
+    let currentYear = new Date().getFullYear();
+    let selectedDate = null;
+    let selectedTime = null;
+    
+    const userTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    document.getElementById('user-tz').textContent = userTz;
+    
+    const MONTHS = ['January','February','March','April','May','June',
+                    'July','August','September','October','November','December'];
+    const WEEKDAYS = ['SUN','MON','TUE','WED','THU','FRI','SAT'];
+    
+    // ─── Calendar ───
+    function renderCalendar() {
+      const firstDay = new Date(currentYear, currentMonth, 1);
+      const lastDay = new Date(currentYear, currentMonth + 1, 0);
+      const startDay = firstDay.getDay();
+      const daysInMonth = lastDay.getDate();
+      const today = new Date();
+      today.setHours(0,0,0,0);
+      
+      document.getElementById('month-name').textContent = 
+        `${MONTHS[currentMonth]} ${currentYear}`;
+      
+      let html = '';
+      WEEKDAYS.forEach(d => html += `<div class="weekday-header">${d}</div>`);
+      
+      for (let i = 0; i < startDay; i++) {
+        html += `<div class="day-cell empty"></div>`;
+      }
+      
+      for (let d = 1; d <= daysInMonth; d++) {
+        const date = new Date(currentYear, currentMonth, d);
+        const isPast = date < today;
+        const isToday = date.getTime() === today.getTime();
+        const isWeekend = date.getDay() === 0 || date.getDay() === 6;
+        const disabled = isPast || isWeekend;
+        
+        const classes = ['day-cell'];
+        if (disabled) classes.push('disabled');
+        if (isToday) classes.push('today');
+        if (selectedDate && 
+            selectedDate.getTime() === date.getTime()) {
+          classes.push('selected');
+        }
+        
+        html += `<button class="${classes.join(' ')}" 
+                        ${disabled ? 'disabled' : ''} 
+                        onclick="selectDate(${d})">${d}</button>`;
+      }
+      
+      document.getElementById('calendar').innerHTML = html;
+    }
+    
+    function prevMonth() {
+      if (currentMonth === 0) {
+        currentMonth = 11;
+        currentYear--;
+      } else {
+        currentMonth--;
+      }
+      renderCalendar();
+    }
+    
+    function nextMonth() {
+      if (currentMonth === 11) {
+        currentMonth = 0;
+        currentYear++;
+      } else {
+        currentMonth++;
+      }
+      renderCalendar();
+    }
+    
+    document.getElementById('prev-month').onclick = prevMonth;
+    document.getElementById('next-month').onclick = nextMonth;
+    
+    // ─── Date Selection ───
+    function selectDate(day) {
+      selectedDate = new Date(currentYear, currentMonth, day);
+      selectedTime = null;
+      renderCalendar();
+      showTimeSlots();
+    }
+    
+    function showTimeSlots() {
+      const opts = { weekday: 'long', month: 'long', day: 'numeric' };
+      document.getElementById('selected-date-display').textContent = 
+        selectedDate.toLocaleDateString('en-US', opts);
+      
+      // Generate slots (skip weekends, no past times today)
+      const now = new Date();
+      const isToday = selectedDate.toDateString() === now.toDateString();
+      const currentHour = now.getHours();
+      
+      const slots = [];
+      // 9 AM - 5 PM in 30-min increments
+      for (let h = 9; h < 17; h++) {
+        for (let m of [0, 30]) {
+          if (isToday && h < currentHour) continue;
+          if (isToday && h === currentHour && m < 30) continue;
+          const hour12 = h > 12 ? h - 12 : (h === 0 ? 12 : h);
+          const ampm = h >= 12 ? 'PM' : 'AM';
+          const timeStr = `${hour12}:${m.toString().padStart(2,'0')} ${ampm}`;
+          slots.push({ hour: h, min: m, display: timeStr });
+        }
+      }
+      
+      // Group by morning/afternoon
+      const morning = slots.filter(s => s.hour < 12);
+      const afternoon = slots.filter(s => s.hour >= 12);
+      
+      let html = '';
+      if (morning.length) {
+        html += `<div class="time-period">
+                   <div class="period-label">Morning</div>
+                   <div class="time-grid">`;
+        morning.forEach(s => {
+          html += `<button class="time-slot" onclick="selectTime('${s.display}', ${s.hour}, ${s.min})">${s.display}</button>`;
+        });
+        html += `</div></div>`;
+      }
+      if (afternoon.length) {
+        html += `<div class="time-period">
+                   <div class="period-label">Afternoon</div>
+                   <div class="time-grid">`;
+        afternoon.forEach(s => {
+          html += `<button class="time-slot" onclick="selectTime('${s.display}', ${s.hour}, ${s.min})">${s.display}</button>`;
+        });
+        html += `</div></div>`;
+      }
+      if (!html) {
+        html = '<div class="no-slots">No available times for this date</div>';
+      }
+      
+      document.getElementById('time-slots-container').innerHTML = html;
+      goToStep('time');
+    }
+    
+    function selectTime(display, hour, min) {
+      selectedTime = { display, hour, min };
+      document.querySelectorAll('.time-slot').forEach(b => b.classList.remove('selected'));
+      event.target.classList.add('selected');
+      setTimeout(() => showConfirm(), 200);
+    }
+    
+    // ─── Confirm Step ───
+    function showConfirm() {
+      const dateOpts = { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' };
+      document.getElementById('confirm-date').textContent = 
+        selectedDate.toLocaleDateString('en-US', dateOpts);
+      document.getElementById('confirm-time').textContent = selectedTime.display;
+      goToStep('confirm');
+    }
+    
+    // ─── Submit ───
+    function submitBooking(e) {
+      e.preventDefault();
+      const name = document.getElementById('name').value;
+      const email = document.getElementById('email').value;
+      
+      document.getElementById('final-name').textContent = name;
+      document.getElementById('final-email').textContent = email;
+      
+      const dateOpts = { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' };
+      document.getElementById('final-when').textContent = 
+        `${selectedDate.toLocaleDateString('en-US', dateOpts)} at ${selectedTime.display}`;
+      
+      goToStep('confirmation');
+    }
+    
+    // ─── Step Navigation ───
+    function goToStep(step) {
+      document.getElementById('step-date').style.display = step === 'date' ? 'block' : 'none';
+      document.getElementById('step-time').classList.toggle('active', step === 'time');
+      document.getElementById('step-confirm').classList.toggle('active', step === 'confirm');
+      document.getElementById('step-confirmation').classList.toggle('active', step === 'confirmation');
+    }
+    
+    // Init
+    renderCalendar();
+    goToStep('date');
+  </script>
+</body>
+</html>
